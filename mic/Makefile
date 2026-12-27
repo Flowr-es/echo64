@@ -7,7 +7,7 @@ SAN ?= -fsanitize=address,undefined
 override BASE_CFLAGS := -std=c11 -Wall -Wextra -Werror
 
 FL_DEPS = echo_mic_flushlock.c echo_mic_flushlock.h \
-          flushlock/common.h flushlock/fft.c \
+          flushlock/common.h flushlock/fft.c flushlock/aec.c \
           flushlock/lk_conformer.c
 
 # Golden/oracle test binaries live in build/ (gitignored).
