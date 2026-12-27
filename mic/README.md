@@ -139,6 +139,56 @@ make -C mic test
 ECHO_WAKE_MODEL=/path/to/wake.lkww make -C mic test
 ```
 
+### Optional four-microphone PCM front end (Show 8, first generation)
+
+This independent C11 component accepts an existing 16 kHz capture stream.
+It does not change the three-channel daemon, board definitions, ALSA routing,
+or model selection. An existing capture host is required. Do not flash a Dot
+or Pop image on a Show.
+
+```sh
+make -C mic build/crown_pipe
+mic/build/crown_pipe --steer < five-channel.s16le > mono.s16le
+```
+
+The optional filter consumes 320 **interleaved** frames per block, each
+containing four microphones followed by one aligned mono playback reference.
+Input is S16_LE (3,200 bytes per 20 ms). Output is 320 S16_LE mono samples
+(640 bytes). It flushes every block and rejects partial input at EOF. Use
+a fresh process after discontinuities. Omit `--steer` for the fixed mix.
+
+The native six-slot packed S24_LE capture stream cannot be piped in directly.
+The host must decode and scale microphone slots 0 through 3. Supply a
+sample-aligned copy of the signal actually played after mixing, volume and
+resampling. Verify loopback independently before trusting slots 4 or 5.
+Feeding a microphone back as the reference can cancel the talker.
+Send a silent reference during idle so the acoustic tail drains.
+
+For an in-process host, link `echo_mic_crown.c` with `-lm`. Allocate one
+instance per capture stream before starting. Call
+`echo_mic_crown_process` with 1,280 interleaved microphone samples, a
+separate 320-sample mono reference, flags and a distinct output buffer.
+Calls on an instance must be serialized. The caller owns capture, hardware
+mute, reference timing, gain and the downstream recognizer.
+
+- `CROWN_STEER` enables fractional delay-and-sum when the playback reference
+  and tail are quiet. Six pairwise lag estimates must agree. Two 20 ms frames
+  acquire a direction, three switch it, and 12 misses release it. The maximum
+  delay is ten samples. Compare this option against the fixed mix for the
+  actual room and downstream application.
+- During playback the existing FlushLock Kalman AEC runs on four independent
+  microphone paths in two 10 ms hops. Their residuals are averaged. Set
+  `CROWN_FREEZE` to suspend adaptation during known double talk.
+- Pass NULL for an unavailable reference and set `CROWN_PLAYING` if the
+  speaker is active. This disables steering but cannot remove the echo.
+- Pass `CROWN_MUTED` on mute. This clears state and returns silence. Reset
+  after dropped audio or device changes. Destroy the instance at shutdown.
+  The pipe adapter is intended for replay. Live hosts should use the API to
+  propagate these controls and avoid forwarding any audio when muted.
+
+Run `make -C mic test` for the deterministic timing, noise, echo, double-talk,
+mute and pipe tests. The production package has no new runtime dependency.
+
 ### `aarch64` Package (`Cortex-A55`)
 
 The `echo64-mic` package (`aports/echo64-mic`) builds `make -C mic release` natively in the `aarch64` pipeline (see [Building from Source](../README.md#building-from-source)) and installs:

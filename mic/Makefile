@@ -61,13 +61,23 @@ test_echo_mic_dsp: test_echo_mic_dsp.c echo_mic_dsp.c echo_mic_dsp.h $(FL_DEPS) 
 	$(CC) $(BASE_CFLAGS) $(CFLAGS) $(SAN) -DMAX_MICS=3 \
 		test_echo_mic_dsp.c echo_mic_dsp.c echo_mic_flushlock.c -lm -lpthread -o $@
 
-test-unit: test_echo_mic_ring test_echo_mic_dsp $(TB)/test_w1_safety $(TB)/test_lk_conformer
+CROWN_DEPS = echo_mic_crown.c echo_mic_crown.h flushlock/common.h flushlock/fft.c flushlock/aec.c
+
+$(TB)/test_crown: tests/test_crown.c $(CROWN_DEPS) | $(TB)
+	$(CC) $(BASE_CFLAGS) $(CFLAGS) $(SAN) -fno-sanitize-recover=all $< echo_mic_crown.c -lm -o $@
+
+$(TB)/crown_pipe: tools/crown_pipe.c $(CROWN_DEPS) | $(TB)
+	$(CC) $(BASE_CFLAGS) $(CFLAGS) $(SAN) -fno-sanitize-recover=all $< echo_mic_crown.c -lm -o $@
+
+test-unit: $(TB)/test_crown test_echo_mic_ring test_echo_mic_dsp $(TB)/test_w1_safety $(TB)/test_lk_conformer
+	./$(TB)/test_crown
 	./test_echo_mic_ring
 	./test_echo_mic_dsp
 	./$(TB)/test_w1_safety
 	./$(TB)/test_lk_conformer
 
-test: all test-unit
+test: all test-unit $(TB)/crown_pipe
+	python3 tests/test_crown_pipe.py
 	python3 test_echo_mic_e2e.py
 
 $(TB):
