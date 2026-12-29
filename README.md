@@ -52,7 +52,7 @@ The capture counterpart to `dsp/` keeps `hw:0,9` (`UL9`) open continuously insid
 
 ### Known Gaps / Not Tested Yet
 
-- **Alternate board SKUs (wired, need physical HW test):** `TAS2764`, `TLV320ADC5140`, `TLV320ADC5120`, `LP5036`, `AW21018`.
+- **Alternate board SKUs:** [Dot 5 playback field notes](docs/DEV-WORKFLOW.md#playback-checks-on-alternate-dot-5-boards) cover a `TAS2764` unit and a separate unit with an `LP5036` ring. Full validation with the stock client remains open. `TLV320ADC5140`, `TLV320ADC5120` and `AW21018` still need a hardware test.
 - **Kernel firewall & captive-portal hotspot:** `configs/mt8519-612-base.config` does not yet enable `CONFIG_IP_NF_IPTABLES` / `CONFIG_IP6_NF_IPTABLES` / `CONFIG_NF_CONNTRACK` / `CONFIG_NETFILTER_XT_MATCH_{STATE,RECENT}`, so `techo5-firewall` is omitted (running it without kernel `xt_recent` would disable AirPlay 2); captive-portal hotspot (`hostapd`/`dnsmasq`) is also disabled in upstream `echod` for `cannoli`/`churro` (`here_cannoli.go`).
 - **Unwired hardware:** Echo Dot 5 **with Clock** 7-segment LED matrix, tap-to-snooze accelerometer.
 
