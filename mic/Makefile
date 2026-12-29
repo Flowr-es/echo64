@@ -69,6 +69,10 @@ $(TB)/test_crown: tests/test_crown.c $(CROWN_DEPS) | $(TB)
 $(TB)/crown_pipe: tools/crown_pipe.c $(CROWN_DEPS) | $(TB)
 	$(CC) $(BASE_CFLAGS) $(CFLAGS) $(SAN) -fno-sanitize-recover=all $< echo_mic_crown.c -lm -o $@
 
+$(TB)/crown_worker: tools/crown_worker.c $(CROWN_DEPS) | $(TB)
+	$(CC) $(BASE_CFLAGS) $(CFLAGS) $(SAN) -fno-sanitize-recover=all -DCROWN_HIGH_COUPLING \
+		$< echo_mic_crown.c -lm -o $@
+
 test-unit: $(TB)/test_crown test_echo_mic_ring test_echo_mic_dsp $(TB)/test_w1_safety $(TB)/test_lk_conformer
 	./$(TB)/test_crown
 	./test_echo_mic_ring
@@ -76,8 +80,9 @@ test-unit: $(TB)/test_crown test_echo_mic_ring test_echo_mic_dsp $(TB)/test_w1_s
 	./$(TB)/test_w1_safety
 	./$(TB)/test_lk_conformer
 
-test: all test-unit $(TB)/crown_pipe
+test: all test-unit $(TB)/crown_pipe $(TB)/crown_worker
 	python3 tests/test_crown_pipe.py
+	python3 tests/test_crown_worker.py
 	python3 test_echo_mic_e2e.py
 
 $(TB):

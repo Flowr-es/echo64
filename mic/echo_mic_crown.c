@@ -6,6 +6,14 @@
 
 #define FL_HOP 160
 #define FL_AEC_MICS CROWN_CHANNELS
+/* Optional profile for a hot mic signal relative to the render tap.
+ * Change the Kalman filter's working scale only, never the PCM gain. */
+#ifdef CROWN_HIGH_COUPLING
+#define FL_AEC_PLIN 18  /* 180 ms at 10 ms per partition */
+#define CROWN_MIC_SCALE (32768.0 * 8)
+#else
+#define CROWN_MIC_SCALE 32768.0
+#endif
 #include "flushlock/aec.c"
 
 enum { N = CROWN_FRAMES, M = CROWN_CHANNELS, SPAN = 10, EDGE = SPAN + 1, FADE = 64 };
@@ -186,7 +194,7 @@ int echo_mic_crown_process(echo_mic_crown_t *s, const int16_t *mics,
     s->muted = false;
     unsigned alive = 0;
     for (int i = 0; i < N * M; i++) {
-        s->mic[i] = mics[i] / 32768.0;
+        s->mic[i] = mics[i] / CROWN_MIC_SCALE;
         if (mics[i])
             alive |= 1u << (i % M);
     }
@@ -208,7 +216,7 @@ int echo_mic_crown_process(echo_mic_crown_t *s, const int16_t *mics,
     }
     /* Restore PCM units before applying the correlation floor. */
     for (int i = 0; i < N * M; i++)
-        s->clean[i] *= 32768.0;
+        s->clean[i] *= CROWN_MIC_SCALE;
 
     beam_t *b = &s->beam;
     bool steer = (flags & CROWN_STEER) && !playing && alive == (1u << M) - 1;

@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* Private to each translation unit. Include after common.h and fft.c.
- * Only the echo canceller is parameterized by channel count. */
+ * The including translation unit supplies the channel count and may
+ * override the number of linear partitions. */
 #define FL_AEC_N      512
 #define FL_AEC_K      (FL_AEC_N / 2 + 1) /* 257 */
+#ifndef FL_AEC_PLIN
 #define FL_AEC_PLIN   25                 /* 25 * 10 ms = 250 ms linear room echo tail */
+#endif
 #define FL_AEC_PNL    1                  /* 10 ms nonlinear direct speaker path */
 #define FL_AEC_PTOT   (FL_AEC_PLIN + 2 * FL_AEC_PNL)
 

@@ -189,6 +189,55 @@ mute, reference timing, gain and the downstream recognizer.
 Run `make -C mic test` for the deterministic timing, noise, echo, double-talk,
 mute and pipe tests. The production package has no new runtime dependency.
 
+#### Guarded playback worker for a separate capture process
+
+A 32-bit capture process can run the filter in a 64-bit child on a
+compatible kernel. This optional target uses a profile tested on one
+`crown` with strong speaker pickup relative to the render tap. The internal
+mic scale is 1/8, restored before PCM conversion. Eighteen linear partitions
+cover 180 ms. The default C API build and `crown_pipe` keep their original
+scale and 250 ms path. Compare both on your own render and mic levels.
+
+```sh
+make -C mic build/crown_worker
+# For a separate, unsanitized AArch64 build from the repository root
+aarch64-linux-gnu-gcc -std=c11 -O3 -mcpu=cortex-a53 -static -s \
+  -DCROWN_HIGH_COUPLING mic/tools/crown_worker.c mic/echo_mic_crown.c \
+  -lm -o mic/build/crown_worker.arm64
+```
+
+The child uses binary stdin/stdout on little-endian hosts. It opens no
+audio devices. A host can feed the result to any recognizer.
+
+1. Read the four initial bytes `AEC4`. For each 20 ms block send exactly
+   3,201 bytes. Byte 0 is 0 for normal adaptation or 1 to freeze learning
+   during double talk. Follow with the same 320 five-channel frames as
+   `crown_pipe`. Other controls and truncated requests end the process.
+2. Read exactly 641 bytes per request. Byte 0 is the status below. The
+   remainder is mono S16_LE. Every complete reply contains usable audio.
+   The worker always uses the fixed mix after per-channel cancellation.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Filtered block |
+| 1 | Unfiltered microphone mean for this block |
+| 2 | Same fallback, with filter history reset for the next block |
+
+A timing jump can turn a learned echo estimate into extra sound. The
+worker returns the unfiltered mean if output power exceeds 1.25 times the
+power of that mean plus one squared PCM unit. Three consecutive such
+blocks reset the filter. Frozen blocks and filtered RMS below 16 PCM units
+break the count so quiet pauses and double talk do not erase the room.
+
+**Host responsibilities.** Assemble short capture reads before decoding
+and preserve their reference timing. If any fragment was muted, discard
+the entire block. On mute, overrun, lost reference or a device change,
+drop outstanding replies and terminate the child. Start fresh on resume.
+Keep sending the aligned reference through the echo tail. Bound pipe
+waits, handle a broken pipe and fall back locally on failure. Never use a
+late reply for a new block. The worker does not implement hardware mute,
+reference alignment, double-talk detection or the host's fallback policy.
+
 ### `aarch64` Package (`Cortex-A55`)
 
 The `echo64-mic` package (`aports/echo64-mic`) builds `make -C mic release` natively in the `aarch64` pipeline (see [Building from Source](../README.md#building-from-source)) and installs:
